@@ -9,15 +9,31 @@ client = OpenAI(
     api_key=os.getenv("API_KEY")
 )
 
-response = client.chat.completions.create(
-    model=os.getenv("MODEL_NAME"),
-    messages=[
-        {"role": "system", "content": "You are a helpful assistant."},
-        {"role": "user", "content": "What is AI actually?"},
-    ],
-    stream=True
-)
+print("Type 'exit' to quit.")
 
-for chunk in response:
-    if chunk.choices:
-        print(chunk.choices[0].delta.content, end="", flush=True)
+while True:
+    try:
+        user_input = input("\nYou: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        break
+
+    if user_input.lower() == "exit":
+        break
+    if not user_input:
+        continue
+
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL_NAME"),
+        messages=[
+            {"role": "system", "content": "You are a helpful assistant."},
+            {"role": "user", "content": user_input},
+        ],
+        stream=True
+    )
+
+    print("Agent: ", end="", flush=True)
+    for chunk in response:
+        if chunk.choices:
+            print(chunk.choices[0].delta.content or "", end="", flush=True)
+    print()
