@@ -52,12 +52,16 @@ while True:
     response = client.chat.completions.create(
         model=os.getenv("MODEL_NAME"),
         messages=messages,
-        stream=True
+        stream=True,
+        stream_options={"include_usage": True}
     )
 
     print("Agent: ", end="", flush=True)
     reply = ""
+    usage = None
     for chunk in response:
+        if chunk.usage:
+            usage = chunk.usage
         if chunk.choices:
             text = chunk.choices[0].delta.content or ""
             reply += text
@@ -65,3 +69,9 @@ while True:
     print()
 
     messages.append({"role": "assistant", "content": reply})
+
+    # Status line: dimmed, and never added to messages
+    info = f"memory: {len(messages)} messages, {len(messages) // 2} turns"
+    if usage:
+        info += f" | context: {usage.total_tokens:,} tokens"
+    print(f"\033[2m[{info}]\033[0m")
