@@ -1,7 +1,9 @@
 from openai import OpenAI
 from dotenv import load_dotenv
 import os
+import time
 from tool_manager import TOOLS, run_tool
+from select_menu import select
 
 load_dotenv()
 
@@ -25,6 +27,17 @@ How you work:
 # Stops the model from calling tools forever
 MAX_TOOL_ROUNDS = 5
 
+# How much the model thinks before answering: menu label -> API value
+REASONING_LEVELS = {
+    "none": "none",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "extra high": "xhigh",
+    "max": "max"
+}
+reasoning_effort = "medium"
+
 messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
 
@@ -37,7 +50,7 @@ def stream_response():
         model=os.getenv("MODEL_NAME"),
         messages=messages,
         tools=TOOLS,
-        reasoning_effort="none",  # turns thinking off
+        reasoning_effort=reasoning_effort,
         stream=True,
         stream_options={"include_usage": True}
     )
@@ -77,6 +90,17 @@ def stream_response():
     return reply, list(tool_calls.values()), usage
 
 
+def choose_reasoning():
+    """Show a menu to pick the reasoning level."""
+    global reasoning_effort
+    labels = list(REASONING_LEVELS)
+    values = list(REASONING_LEVELS.values())
+    choice = select(labels, current=values.index(reasoning_effort))
+    if choice is not None:
+        reasoning_effort = values[choice]
+        print(f"Reasoning: {labels[choice]}")
+
+
 def chat():
     """Read messages and answer them until the user types exit."""
     while True:
@@ -86,9 +110,13 @@ def chat():
             break
         if not user_input:
             continue
+        if user_input == "/think":
+            choose_reasoning()
+            continue
 
         turn_start = len(messages)
         messages.append({"role": "user", "content": user_input})
+        started = time.perf_counter()
 
         try:
             # Run tools and send back the results until the model answers in text
@@ -126,10 +154,11 @@ def chat():
         info = f"memory: {len(messages)} messages, {turns} turns"
         if usage:
             info += f" | context: {usage.total_tokens:,} tokens"
+        info += f" | time: {time.perf_counter() - started:.1f}s"
         print(f"\033[2m[{info}]\033[0m")
 
 
-print("Type 'exit' to quit.")
+print("Type 'exit' to quit, '/think' to set reasoning.")
 
 try:
     chat()
